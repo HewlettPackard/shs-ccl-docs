@@ -15,7 +15,7 @@ LIBFABRIC_VERSION=1.22.0
 LIBFABRIC_PATH="/opt/cray/libfabric"
 PARALLELISM=16
 ROCM_VERSION="rocm-6.4.0"
-AWS_OFI_NCCL_VERSION="v1.22.0"
+AWS_OFI_NCCL_VERSION="v1.23.0"
 SKIP_CLONE=false
 SKIP_TESTS=false
 LOG_DIR="$BASE_DIR/logs"
@@ -33,7 +33,7 @@ usage() {
     echo "  -a, --aws-version <version>   AWS OFI NCCL plugin version to build (default: $AWS_OFI_NCCL_VERSION)"
     echo "  -P, --prefix <path>           Base directory for built components (default: $BASE_DIR/opt)"
     echo "  --log-dir <path>              Directory to save the build log file (default: <base-dir>/logs)"
-    echo "  --skip-clone                  Skip cloning repositories (use existing directories)"
+    echo "  --skip-clone                  Skip cloning repositories and downloading release tarballs (use existing directories)"
     echo "  --skip-tests                  Skip building rccl-tests"
     echo "  -h, --help                    Give a little help"
     exit 0
@@ -146,16 +146,18 @@ if [ -d "$BASE_DIR/hwloc" ]; then
     popd
 fi
 
-# Clone and build aws-ofi-nccl (adapted from reproduce_aws_ofi_nccl.sh)
+# Download and build aws-ofi-nccl from the release tarball
 if [ "$SKIP_CLONE" = false ]; then
     if [ ! -d "$BASE_DIR/aws-ofi-nccl" ]; then
-        echo "Cloning aws-ofi-nccl..."
-        git clone https://github.com/aws/aws-ofi-nccl.git "$BASE_DIR/aws-ofi-nccl" || { echo "Failed to clone aws-ofi-nccl"; exit 1; } && git -C "$BASE_DIR/aws-ofi-nccl" fetch --tags --quiet
+        echo "Downloading aws-ofi-nccl..."
+        AWS_OFI_NCCL_TARBALL="aws-ofi-nccl-${AWS_OFI_NCCL_VERSION#v}.tar.gz"
+        curl -fL -o "$BASE_DIR/$AWS_OFI_NCCL_TARBALL" "https://github.com/aws/aws-ofi-nccl/releases/download/${AWS_OFI_NCCL_VERSION}/${AWS_OFI_NCCL_TARBALL}" || { echo "Failed to download aws-ofi-nccl release tarball"; exit 1; }
+        mkdir -p "$BASE_DIR/aws-ofi-nccl"
+        tar -xzf "$BASE_DIR/$AWS_OFI_NCCL_TARBALL" -C "$BASE_DIR/aws-ofi-nccl" --strip-components=1 || { echo "Failed to extract aws-ofi-nccl release tarball"; rm -rf "$BASE_DIR/aws-ofi-nccl"; exit 1; }
     fi
 fi
 if [ -d "$BASE_DIR/aws-ofi-nccl" ]; then
-    pushd "$BASE_DIR/aws-ofi-nccl" && git checkout "$AWS_OFI_NCCL_VERSION" || { echo "Failed to checkout aws-ofi-nccl tag $AWS_OFI_NCCL_VERSION"; popd; exit 1; }
-    ./autogen.sh || true
+    pushd "$BASE_DIR/aws-ofi-nccl"
     CC=gcc ./configure --with-libfabric="$LIBFABRIC_PATH" --with-hwloc="$HWLOC_HOME" --with-rocm="$ROCM_PATH" \
         --prefix="$AWS_OFI_RCCL_HOME" || true
     make -j"$PARALLELISM" || true

@@ -1,6 +1,6 @@
 # NCCL or RCCL on Slingshot - Getting Started
 
-This repository provides utility scripts to simplify the process of setting up the runtime environment for running NCCL or RCCL on a Slingshot fabric. By automating the cloning, building, and configuration of required components, the scripts make it easy to get started with NCCL (for NVIDIA GPUs) or RCCL (for AMD GPUs) on Slingshot.
+This repository provides utility scripts to simplify the process of setting up the runtime environment for running NCCL or RCCL on a Slingshot fabric. By automating the downloading, building, and configuration of required components, the scripts make it easy to get started with NCCL (for NVIDIA GPUs) or RCCL (for AMD GPUs) on Slingshot.
 
 ---
 
@@ -17,7 +17,7 @@ Setting up NCCL or RCCL on Slingshot involves several steps, including downloadi
 
 ## Features
 
-- **Automated Builds**: Clone and compile NCCL or RCCL, AWS OFI NCCL Plugin, and collective communications tests.
+- **Automated Builds**: Download and build NCCL or RCCL, the AWS OFI NCCL Plugin (from its release tarball), and collective communications tests.
 - **Customizable**: Specify library versions, directories, and build options via command-line arguments.
 - **Dependency Management**: Ensures compatibility with CUDA/ROCm, Libfabric, and MPI implementations like MPICH.
 - **Parallelism**: Leverage multi-threaded builds for faster setup.
@@ -33,13 +33,13 @@ Before using the scripts, ensure the following are installed and available in yo
 - **CUDA Toolkit**: Required for GPU acceleration.
 - **Libfabric**: For communication over Slingshot.
 - **MPI Implementation**: MPICH or another compatible MPI library.
-- **Build Tools**: GCC/Clang, `git`, and `make`.
+- **Build Tools**: GCC/Clang, `git`, `curl`, `tar`, and `make`.
 
 **For RCCL (AMD GPUs):**
 - **ROCm**: Required for AMD GPU acceleration.
 - **Libfabric**: For communication over Slingshot.
 - **MPI Implementation**: MPICH or another compatible MPI library.
-- **Build Tools**: GCC/Clang, `git`, and `make`.
+- **Build Tools**: GCC/Clang, `git`, `curl`, `tar`, and `make`.
 
 
 ---
@@ -117,11 +117,16 @@ Run them from the directory you want to use as the build base:
 | `-p, --parallelism <threads>` | Number of threads for parallel builds                                                        | 16                              |
 | `-n, --nccl-version <version>`| NCCL version to build                                                                        | `v2.27.7-1`                     |
 | `-r, --rccl-version <version>`| RCCL version to build                                                                        | `rocm-6.4.0`                    |
-| `-a, --aws-version <version>` | AWS OFI NCCL plugin version to build                                                         | `v1.22.0`                       |
+| `-a, --aws-version <version>` | AWS OFI NCCL plugin version to build                                                         | `v1.23.0`                       |
 | `--log-dir <path>`            | Directory to save the build log file                                                         | `<base-dir>/logs`               |
-| `--skip-clone`                | Skip cloning repositories (use existing directories)                                         | Disabled                        |
+| `--skip-clone`                | Skip cloning repositories and downloading release tarballs (use existing directories)        | Disabled                        |
 | `--skip-tests`                | Skip cloning and building tests (NCCL or RCCL)                                         | Disabled                        |
 | `-h, --help`                  | Give a little help                                                                           | N/A                             |
+
+> **Note on `--aws-version`:** The AWS OFI NCCL plugin is downloaded as a release
+> tarball from GitHub and extracted into `<base-dir>/aws-ofi-nccl`. An existing
+> `aws-ofi-nccl` directory is reused as-is, so remove it before building a different
+> plugin version or if it contains an older git clone.
 
 > **Note on `--libfabric-path`:** The default path (`/opt/cray/libfabric/1.22.0`) uses
 > upstream Libfabric versioning. On systems running Cray Slingshot Host Software (SHS),
@@ -151,7 +156,7 @@ You can pass a custom build directory and also change the build parallelism (not
 ./nccl/build_nccl_environment.sh --base-dir /path/to/build/directory --parallelism 32
 ```
 3. **Use Pre-existing Repositories**:
-This option can be leveraged if you are providing your own repositories or don't need to clone the repositories because you already have done so previously.
+This option can be leveraged if you are providing your own source directories or don't need to clone the repositories and download the AWS OFI NCCL release tarball because you already have done so previously.
 ```
 ./nccl/build_nccl_environment.sh --skip-clone
 ```
@@ -299,8 +304,8 @@ srun --ntasks-per-node=4 --cpus-per-task=72 --network=disable_rdzv_get ./all_red
    - **NCCL**: Ensure `CUDA_HOME` and `MPICH_DIR` are set and verify the required modules are loaded.
    - **RCCL**: Ensure `ROCM_PATH` and `MPICH_DIR` are set and verify the required modules are loaded.
 
-2. **Failed Cloning**:
-   Check your connectivity to GitHub. Use `--skip-clone` if repositories are already cloned.
+2. **Failed Cloning or Download**:
+   Check your connectivity to GitHub. Repositories are cloned from GitHub and the AWS OFI NCCL plugin is downloaded as a release tarball from GitHub Releases. Use `--skip-clone` if the repositories and the `aws-ofi-nccl` source directory are already present.
 
 3. **Build Errors**:
    Review the log file in the log directory for detailed error messages.
