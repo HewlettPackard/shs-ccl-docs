@@ -28,7 +28,7 @@ usage() {
     echo "  -n, --nccl-version <version>  NCCL version to build (default: $NCCL_VERSION)"
     echo "  -a, --aws-version <version>   AWS OFI NCCL plugin version to build (default: $AWS_OFI_NCCL_VERSION)"
     echo "  --log-dir <path>              Directory to save the build log file (default: <base-dir>/logs)"
-    echo "  --skip-clone                  Skip cloning repositories (use existing directories)"
+    echo "  --skip-clone                  Skip cloning repositories and downloading release tarballs (use existing directories)"
     echo "  --skip-tests                  Skip building NCCL Tests"
     echo "  -h, --help                    Give a little help"
     exit 0
@@ -110,16 +110,17 @@ git checkout "$NCCL_VERSION" || { echo "Failed to checkout NCCL version $NCCL_VE
 make -j "$PARALLELISM" || { echo "Failed to build NCCL"; exit 1; }
 cd ..
 
-# Clone and build the AWS OFI NCCL plugin
+# Download and build the AWS OFI NCCL plugin from the release tarball
 if [ "$SKIP_CLONE" = false ]; then
-    echo "Cloning and building AWS OFI NCCL plugin..."
+    echo "Downloading and building AWS OFI NCCL plugin..."
     if [ ! -d "aws-ofi-nccl" ]; then
-        git clone https://github.com/aws/aws-ofi-nccl.git || { echo "Failed to clone AWS OFI NCCL repository"; exit 1; } && git -C aws-ofi-nccl fetch --tags --quiet
+        AWS_OFI_NCCL_TARBALL="aws-ofi-nccl-${AWS_OFI_NCCL_VERSION#v}.tar.gz"
+        curl -fLO "https://github.com/aws/aws-ofi-nccl/releases/download/${AWS_OFI_NCCL_VERSION}/${AWS_OFI_NCCL_TARBALL}" || { echo "Failed to download AWS OFI NCCL release tarball"; exit 1; }
+        mkdir -p aws-ofi-nccl
+        tar -xzf "$AWS_OFI_NCCL_TARBALL" -C aws-ofi-nccl --strip-components=1 || { echo "Failed to extract AWS OFI NCCL release tarball"; rm -rf aws-ofi-nccl; exit 1; }
     fi
 fi
 cd aws-ofi-nccl
-git checkout "${AWS_OFI_NCCL_VERSION}" || { echo "Failed to checkout AWS OFI NCCL tag ${AWS_OFI_NCCL_VERSION}"; exit 1; }
-./autogen.sh || { echo "Failed to run autogen.sh for AWS OFI NCCL"; exit 1; }
 CC=gcc ./configure --with-libfabric="$LIBFABRIC_PATH" --with-cuda="$CUDA_HOME" --disable-picky-compiler || { echo "Failed to configure AWS OFI NCCL"; exit 1; }
 make -j "$PARALLELISM" || { echo "Failed to build AWS OFI NCCL"; exit 1; }
 cd ..
